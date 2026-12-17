@@ -49,7 +49,7 @@ function check(c,leads,ctl){
  const setw=[];(c.set||[]).forEach(s=>{const v=ctl[s.c];const ok=s.max!=null?v<=s.max:!!v===s.v;setw.push({ok,msg:s.msg})});
  return {ok:msgs.length===0,msgs,warns:[...new Set(warns)],setw};
 }
-window.EXAM_CHECK=check;
+window.EXAM_CHECK=check;window.EXAM_KW=(q,a)=>kwGrade(q,a);
 
 /* ---------- questions and grading ---------- */
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
@@ -63,11 +63,28 @@ async function aiQs(c){
   return out.length>=5?out.slice(0,5):null}
  catch(e){return null}
 }
+const SYN=[
+ [/\b(decreas\w*|drop\w*|fall\w*|fell|reduc\w*|lower\w*|less|smaller|slow\w*|declin\w*|weak\w*)\b|يقل|تقل|ينخفض|تنخفض|ينقص|تنقص|يهبط|تهبط|أقل|اقل|انخفاض|نقص|يضعف|ضعيف/g,' zdec '],
+ [/\b(increas\w*|rise\w*|rising|rose|grow\w*|higher|more|larger|bigger|greater|strong\w*|high)\b|يزيد|تزيد|يرتفع|ترتفع|أكثر|اكثر|أعلى|اعلى|أكبر|اكبر|زيادة|ارتفاع|عالي|عالية|قوي/g,' zinc '],
+ [/\bseries\b|توالي|التوالي/g,' zser '],[/\b(parallel|across|shunt)\b|توازي|التوازي/g,' zpar '],
+ [/\b(flux|field|magnetic\w*|magneti\w*)\b|فيض|الفيض|مجال|المجال|مغناطيس\S*/g,' zflux '],
+ [/\b(currents?|amps?|amperes?)\b|تيار|التيار/g,' zcur '],[/\b(voltages?|volts?)\b|جهد|الجهد|فولت\S*/g,' zvolt '],
+ [/\b(speeds?|rpm)\b|r\/min|سرعة|السرعة|سرعه/g,' zspd '],[/\btorques?\b|عزم|العزم/g,' ztrq '],
+ [/\b(rotat\w*|revolv\w*|turn\w*|spin\w*)\b|دوار|دوران|يدور|تدور|الدوران/g,' zrot '],
+ [/\bcapacit\w*\b|مكثف\S*/g,' zcap '],[/\b(winding\w*|coils?)\b|ملف|الملف|ملفات/g,' zwind '],[/\bslip\b|انزلاق|الانزلاق/g,' zslip '],
+ [/\b(linear\w*|straight)\b|خطي\S*|مستقيم/g,' zlin '],[/\b(constant|steady|unchanged|same)\b|ثابت\S*|نفس/g,' zconst '],
+ [/\b(zero|none|nothing|disappear\w*)\b|صفر|يختفي|تختفي|ينعدم/g,' zzero '],[/\blead\w*\b|يسبق|متقدم|تسبق/g,' zlead '],[/\blag\w*\b|يتأخر|متأخر|يتاخر|تأخر/g,' zlag '],
+ [/\b(start\w*)\b|بدء|يبدأ|البدء|إقلاع|اقلاع/g,' zstart '],[/\b(inductive|inductance|inductor)\b|حثي\S*|محاثة/g,' zind '],[/\b(resistive|resistance|resistor)\b|مقاوم\S*/g,' zres '],
+ [/\brunaway\b|جموح|تنفلت|انفلات/g,' zrun '],[/\b(load\w*)\b|حمل|الحمل/g,' zload '],[/\b(armature)\b|المنتج|عضو الإنتاج/g,' zarm '],
+ [/\bdegrees?\b|°|درجة/g,' zdeg '],[/\b(heat\w*|overheat\w*|hot)\b|حرارة|سخون\S*|يسخن/g,' zheat ']];
+const STOP=new Set(['about','because','which','their','there','these','those','with','that','this','from','into','only','than','then','when','while','also','must','will','would','should','motor','circuit']);
+function toks(t){t=' '+String(t||'').toLowerCase().replace(/[×÷=()\[\],.;:!?"“”'’]/g,' ')+' ';SYN.forEach(([r,c])=>{t=t.replace(r,c)});
+ return new Set((t.match(/[a-z0-9.]+|[\u0600-\u06ff]+/g)||[]).filter(w=>(w.length>3&&!STOP.has(w))||/^z[a-z]+$/.test(w)||/\d/.test(w)).map(w=>/^z[a-z]+$/.test(w)||/\d/.test(w)?w:w.replace(/(ing|ed|es|s)$/,'')))}
 function kwGrade(q,ans){
- const a=(ans||'').toLowerCase();if(a.trim().length<3)return {score:0,fb:'No answer given.'};
- const pts=q.p.length?q.p:[q.a];const miss=[];let hit=0;
- pts.forEach(p=>{const w=(p.toLowerCase().match(/[a-z0-9°]+/g)||[]).filter(x=>x.length>3||/\d/.test(x));const n=w.filter(x=>a.includes(x)).length;if(w.length===0||n>=Math.ceil(w.length/2))hit++;else miss.push(p)});
- const score=Math.round(2*hit/pts.length);return {score,fb:miss.length?'Missing: '+miss.join('; ')+'.':'Covers the key points.'};
+ if(!ans||ans.trim().length<3)return {score:0,fb:'No answer given.'};
+ const A=toks(ans),pts=q.p.length?q.p:[q.a];const miss=[];let hit=0;
+ pts.forEach(p=>{const w=[...toks(p)];const n=w.filter(x=>A.has(x)||[...A].some(y=>y.length>4&&x.length>4&&(y.startsWith(x.slice(0,5))))).length;const dir=w.filter(x=>['zinc','zdec','zlead','zlag'].includes(x)),dirOk=dir.every(x=>A.has(x));if(w.length===0||(dirOk&&n>=Math.ceil(w.length/2)))hit++;else miss.push(p)});
+ const score=Math.round(2*hit/pts.length);return {score,fb:miss.length?'Missing: '+miss.join('; ')+'. Compare with the model answer in Show answer.':'Covers the key points.'};
 }
 async function grade(c,qs,answers){
  const s=await getSample();

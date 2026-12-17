@@ -287,3 +287,108 @@ C.push({id:'cs4',exp:'Experiment 4',title:'Capacitor-start motor with centrifuga
  ]});
 window.CIRCUITS=C;
 })();
+/* extra question bank (no question names the circuit type) */
+(function(){
+const X={
+sep:[
+['What is the role of the dynamometer in this setup, and which mode is it set to?','It loads the motor like a brake and measures its torque and speed. It is set to DYN. with manual load control.',['applies a load like a brake','measures torque and speed','DYN mode']],
+['Why is the field fed from the fixed DC output while the armature uses the variable DC output?','The field must stay constant so the flux stays constant, while the armature voltage must be varied to change the speed.',['field constant so flux constant','armature voltage varied to control speed']],
+['With K1 = 7.5 r/min/V, estimate the no-load speed at E_A = 120 V.','n ≈ K1 × E = 7.5 × 120 = 900 r/min.',['n = K1 × E','about 900 r/min']],
+['With K2 = 1.28 N·m/A, how much extra armature current is needed to raise the torque from 0.4 to 0.8 N·m?','ΔI = ΔT / K2 = 0.4 / 1.28 ≈ 0.31 A.',['ΔI = ΔT / K2','about 0.31 A']],
+['What happens if the field circuit opens while the armature is energised?','The flux falls to almost zero, so the speed rises dangerously (runaway) and the armature current can become very high.',['flux nearly zero','speed runaway','dangerous high current']],
+['Why is the armature current small at no load?','Only the friction and windage torque must be supplied, so little current is needed; the counter-EMF almost balances the applied voltage.',['only friction torque','counter EMF balances applied voltage']],
+['What is the counter-EMF and how is it related to speed?','It is the voltage induced in the rotating armature, opposing E_A. It is proportional to speed: n = K1 × E_CEMF.',['induced voltage opposing applied voltage','proportional to speed']],
+['Why should the field be energised before applying armature voltage?','Without flux there is no counter-EMF and little torque, so the armature current would be very high and the motor could run away.',['no flux no counter EMF','high current or runaway']]],
+ser:[
+['What does the dynamometer do here, and why must some load be present before raising the voltage?','It brakes the motor and measures torque and speed. This motor must never run unloaded, or its speed runs away.',['load brake measures torque speed','prevents runaway']],
+['Why does this motor give a very high starting torque?','At start the current is high, and the same current creates the field, so torque rises roughly with the square of the current.',['high current at start','field made by the same current','torque proportional to current squared']],
+['Speed is 2050 r/min at 0.4 N·m and 1060 r/min at 1.6 N·m. Calculate the percentage speed drop.','(2050 − 1060) / 2050 × 100 ≈ 48 %.',['difference over initial speed','about 48 percent']],
+['E_A tends to drop as torque increases. Why, and what must you do?','The larger current causes more voltage drop in the supply and leads; readjust the voltage knob to keep E_A constant.',['larger current more voltage drop','readjust knob to keep E_A constant']],
+['Why must the load not be removed before the machine is shut down?','With voltage applied and no load the motor would be unloaded, and its speed would run away.',['unloaded','runaway']],
+['Is the speed–torque relation linear? Explain.','No. The flux changes with the current (and saturates), so K1 and K2 change with the load.',['not linear','flux changes with current','K1 and K2 vary']],
+['How would you reverse the direction of rotation of this motor?','Reverse either the armature or the field winding connections, not both. Reversing the supply polarity does not reverse it.',['reverse armature or field only','not the supply polarity']],
+['Which terminals put the field winding in series with the armature?','Series winding 3–4: I1 − to 3, and 4 to armature terminal 1.',['3 and 4','4 to armature 1']]],
+shu:[
+['Why is the rheostat placed in series with the field winding rather than the armature?','It controls the field current (and flux) with very little power loss, because the field current is small.',['controls field current and flux','small current low loss']],
+['Speed falls from 1402 to 1339 r/min between 0.2 and 1.6 N·m. Calculate the speed regulation.','(1402 − 1339) / 1339 × 100 ≈ 4.7 %.',['difference over full-load speed','about 4.7 percent']],
+['Why does the speed drop slightly with load even though the flux is constant?','More torque needs more armature current; the I_A × R_A drop reduces the counter-EMF, so the speed falls a little.',['more armature current','I_A R_A drop','counter EMF falls']],
+['What happens to the speed if you increase the field rheostat resistance?','Field current and flux decrease, so K1 rises and the speed increases.',['less field current','less flux','speed increases']],
+['Why does I2 stay nearly constant as the load increases?','The field branch is across a constant supply voltage, so its current depends only on the voltage and branch resistance, not on the load.',['constant supply voltage','independent of load']],
+['Give a suitable application for this motor and justify it.','Machine tools, fans or conveyors, because they need a nearly constant speed under a varying load.',['nearly constant speed','machine tools fans conveyors']],
+['What protection is needed when starting this motor, and why?','The starting armature current must be limited (starting resistor or reduced voltage) because there is no counter-EMF at standstill.',['limit starting current','no counter EMF at standstill']],
+['Which meter reads the armature current and which reads the field current?','I1 reads the armature current (in series with the armature); I2 reads the field current (in the field branch).',['I1 armature current','I2 field current']]],
+cmp:[
+['Speed falls from 1310 to 1045 r/min between 0.2 and 2.0 N·m. Calculate the percentage drop.','(1310 − 1045) / 1310 × 100 ≈ 20 %.',['difference over initial speed','about 20 percent']],
+['Why does the speed fall more than when only the parallel field is used?','The series winding adds flux as the load current rises; more flux lowers K1, so the speed drops more.',['series winding adds flux','K1 decreases','speed drops more']],
+['Why does this motor start with more torque than one with only a parallel field?','At start the large current in the series winding adds flux, so torque per amp (K2) is higher.',['high starting current','extra flux from series winding','higher K2']],
+['What does each meter measure: I1, I2 and E1?','I1 the armature (series) current, I2 the shunt field current, E1 the armature voltage E_A.',['I1 armature current','I2 field current','E1 armature voltage']],
+['Give an application suited to this motor.','Presses, shears, lifts or compressors: they need good starting torque and stable speed without runaway.',['high starting torque','no runaway','presses lifts compressors']],
+['How can you tell from the measurements that the fluxes add rather than oppose?','The speed falls smoothly as load increases. If the speed rose or became unstable with load, the series field would be opposing.',['speed falls with load','rising or unstable speed means opposing']],
+['If the parallel field opened while running, what would happen?','Only the series field would remain; at light load the flux would be weak and the speed would rise sharply, possibly running away.',['only series field left','speed rises','runaway at light load']],
+['Why is E_A readjusted at each torque step?','To keep the armature voltage constant, so the curve shows only the effect of the load.',['keep voltage constant','only the effect of load']]],
+im3:[
+['Calculate the slip at the nominal point, n = 1385 r/min.','s = (1500 − 1385) / 1500 ≈ 0.077 = 7.7 %.',['(ns − n) / ns','about 7.7 percent']],
+['Calculate the mechanical output power at T = 1.2 N·m and n = 1385 r/min.','P = T × 2πn/60 = 1.2 × 145 ≈ 174 W.',['P = T × ω','about 174 W']],
+['Why does the rotor current frequency rise with slip, and how does this shape the curve?','Rotor frequency = s × f. Higher frequency raises the rotor reactance, so rotor current stops growing in proportion to slip and the curve bends over at the breakdown torque.',['rotor frequency s × f','rotor reactance increases','curve bends to breakdown']],
+['At no load P ≈ 82 W and S ≈ 273 VA. Calculate the power factor and comment.','PF = 82 / 273 ≈ 0.30. It is very low because the current is mainly magnetising current.',['P / S','about 0.3','mainly magnetising current']],
+['Why are the windings connected in wye on this supply?','Each winding is rated about 240 V; in wye each sees 415 / √3 ≈ 240 V from the 415 V line supply.',['winding rated 240 V','415 / √3']],
+['What do E1 and E2 measure, and what do I1 and I2 measure?','E1 and E2 measure line-to-line voltages; I1 and I2 measure the currents in two of the lines.',['line voltages','line currents']],
+['Why does the motor draw a high current at low speed or at start?','The slip is large, so large currents are induced in the rotor and the stator current rises to several times nominal.',['large slip','large rotor currents','several times nominal']],
+['What happens beyond the breakdown torque, and why is it unstable?','More load reduces the torque further, so the speed collapses quickly; the motor cannot find a stable operating point.',['torque decreases with more slip','speed collapses']]],
+y3:[
+['Calculate the line-to-line voltage if each winding has 240 V line-to-neutral.','240 × √3 ≈ 415 V.',['multiply by √3','about 415 V']],
+['What are points A, B and C on the diagram used for?','They are places where a line can be disconnected to test operation on two phases or on one phase.',['open a line','test two-phase or single-phase']],
+['With A open, how do I2 and I3 change?','They increase because the two remaining windings carry the load, but they remain phase-shifted.',['currents increase','still phase shifted']],
+['Why is the star point connected to N important when one line is opened?','Each remaining winding still gets its own phase voltage, so two phase-shifted currents remain and the field still rotates.',['star point to neutral','each winding own phase voltage','currents stay shifted']],
+['How would you reverse the direction of rotation in this circuit?','Swap any two of the lines A, B, C to reverse the phase sequence.',['swap two lines','phase sequence reversed']],
+['What does E1 measure and why is it useful?','The line A to neutral voltage, the voltage of one winding; it is the reference phasor for the currents.',['line to neutral','reference phasor']],
+['Why does each current lag by about 65° rather than 90°?','The windings have resistance and the motor absorbs active power (losses and output), so the current is not purely inductive.',['resistance and active power','not purely inductive']],
+['What is a pulsating field and why can it not start the rotor?','A field that changes strength along one axis without rotating. It acts like two equal fields rotating in opposite directions whose torques cancel at standstill.',['changes along one axis','two opposite rotating fields','torques cancel at standstill']]],
+yc:[
+['Calculate the reactance of a 4.6 µF capacitor at 50 Hz.','X_C = 1 / (2π × 50 × 4.6 µF) ≈ 690 Ω.',['1 / (2πfC)','about 690 Ω']],
+['Why does the required capacitor value depend on supply voltage and frequency?','The reactance (1/2πfC) and the needed winding current depend on V and f, so C is chosen to give about 90° shift and suitable current on each supply.',['reactance depends on frequency','chosen for 90° shift and current']],
+['What would happen with a much smaller capacitor?','Winding 2 would get little current and a poor phase shift, giving a weak rotating field and low starting torque; the motor might not start.',['small current','weak field','may not start']],
+['Why is this said to make a two-phase supply from a single phase?','Two currents about 90° apart in two windings behave like a two-phase system and produce a rotating field.',['two currents 90° apart','rotating field']],
+['What happens to I2 when the capacitor switches are opened?','I2 drops to zero; the motor keeps running on the remaining winding(s).',['I2 becomes zero','motor keeps running']],
+['Could the capacitor stay connected while running? Comment.','Only if it and the winding are rated for continuous duty; otherwise the winding or capacitor may overheat.',['only if rated for continuous duty','risk of overheating']],
+['How do the I2 and I3 phasors differ with C1 in circuit?','I3 lags E1 (inductive), I2 leads (capacitive); they are roughly 90° apart.',['I3 lags','I2 leads','about 90°']],
+['Which capacitor value would you use on a 220 V 60 Hz network?','4.2 µF, from the table.',['4.2 µF']]],
+cs1:[
+['What is the synchronous speed of this 4-pole motor on 50 Hz?','n_s = 120 × 50 / 4 = 1500 r/min.',['120 f / p','1500 r/min']],
+['Why is the current high while the rotor is stationary?','With the rotor locked there is no rotation effect, so the impedance is low and the current is high.',['locked rotor','low impedance high current']],
+['Why might the motor overheat if left energised without turning?','The high locked-rotor current flows continuously with no cooling from rotation.',['high current continuous','no cooling']],
+['Explain the single-winding field as two rotating fields.','The pulsating field equals two equal fields rotating in opposite directions; at standstill their torques cancel, but once turning, one dominates.',['two opposite fields','cancel at standstill','one dominates when turning']],
+['What does the angle between E1 and I1 tell you about the winding?','A large lag (about 75°) shows a highly inductive winding with small resistance.',['large lag','inductive']],
+['Name two ways used in the lab to give a single-phase motor starting torque.','An auxiliary winding with a different R/X ratio, or an auxiliary winding with a capacitor in series.',['auxiliary winding','capacitor in series']],
+['Why is E1 connected across the source?','The winding is directly across the source, so E1 reads the source (and winding) voltage, used as the phasor reference.',['same voltage as winding','reference phasor']],
+['If you push the rotor by hand with power on, which way will it turn?','In whichever direction it is pushed; a single winding has no preferred direction.',['either direction','the direction it is pushed']]],
+cs2:[
+['Why is the main winding made with more turns of thicker wire?','To carry the running current continuously and to have high inductance for efficient running.',['continuous running current','high inductance']],
+['What sets the angle of each winding current relative to E1?','The winding’s reactance-to-resistance ratio: angle = arctan(X / R).',['X / R ratio','arctan']],
+['I1 lags by 75° and I2 by 35°. Which winding is more resistive?','The auxiliary winding, because its current lags less.',['auxiliary winding','smaller lag']],
+['Why is the starting torque lower than with a capacitor?','A shift below 90° gives a weaker, elliptical rotating field, so starting torque is lower.',['less than 90°','weaker elliptical field']],
+['What happens to the auxiliary current as the rotor speeds up?','It decreases somewhat, but keeps flowing as long as the winding is connected.',['decreases','still flows while connected']],
+['Why can the module breaker trip in this step?','The auxiliary winding exceeds its nominal current; the breaker protects the fine wire.',['auxiliary current above rating','protects the winding']],
+['How are I1 and I2 connected to measure the winding currents?','Each ammeter is in series with its own winding: I1 with the main, I2 with the auxiliary.',['in series with each winding']],
+['How does the total source current compare with the main winding alone?','It increases, because two windings in parallel now draw current.',['increases','windings in parallel']]],
+cs3:[
+['Why does the capacitor make I2 lead the voltage?','Its capacitive reactance is larger than the winding’s inductive reactance, so the branch is net capacitive and the current leads.',['capacitive reactance larger','net capacitive','current leads']],
+['What is an intermittent-duty (start) capacitor?','A capacitor rated only for short use during starting, not for continuous operation.',['short time only','starting']],
+['What would happen to starting torque if the capacitor were shorted out?','The branch becomes a plain auxiliary winding: shift below 90° and lower starting torque.',['shift less than 90°','lower torque']],
+['What do you observe on the phasor display after a few minutes?','I2 disappears when the breaker trips because the auxiliary winding overheats.',['I2 disappears','breaker trips']],
+['What phase shift between I1 and I2 do you expect, and why is it ideal?','About 90°, which gives the strongest, most uniform rotating field, like a two-phase motor.',['about 90°','uniform field maximum torque']],
+['Why does the motor start more strongly than with the auxiliary winding alone?','The shift is about 90° instead of about 40°, so the rotating field is much stronger.',['90° instead of less','stronger field']],
+['Trace the path of the current I2.','Source → I2 → 3 → auxiliary winding → 4 → capacitor → 5 → N.',['through auxiliary winding','through capacitor','back to N']],
+['Why must the breaker be reset before the next step?','It opened the auxiliary circuit; without resetting it, no auxiliary current flows and the motor cannot start.',['circuit opened','needed for starting']]],
+cs4:[
+['At about what speed does the centrifugal switch open?','At about 75 % of normal speed, roughly 1100 r/min.',['75 percent','about 1100 r/min']],
+['Trace the path of the auxiliary current.','Source → I2 → 6 → switch → 7 → 3 → auxiliary winding → 4 → capacitor → 5 → N.',['switch','auxiliary winding','capacitor']],
+['Why must the switch be in series with both the winding and the capacitor?','So that opening it removes both from the circuit, protecting the fine-wire winding and the start capacitor.',['removes both','protects them']],
+['What happens if the motor is overloaded and slows below the switch speed?','The switch recloses and re-energises the auxiliary circuit; if it lasts, it overheats.',['switch recloses','auxiliary energised again','overheats']],
+['Compare the starting and running values of I1.','Starting current is high (about 1.6 A) and running current lower (about 0.9 A) because the slip decreases.',['starting higher','running lower','slip decreases']],
+['Why is the running angle of I1 smaller than at start?','When running, the motor delivers mechanical power, so the active part of the current rises and the angle falls.',['active power','angle decreases']],
+['Give a typical application of this motor.','Compressors, pumps, refrigerators or washing machines: high starting torque from a single-phase supply.',['high starting torque','single-phase applications']],
+['Which two observations confirm the switch opened?','The I2 phasor drops to zero and I1 falls to its running value.',['I2 zero','I1 falls']]]
+};
+window.CIRCUITS.forEach(c=>{if(X[c.id])c.bank=c.bank.concat(X[c.id])});
+})();
