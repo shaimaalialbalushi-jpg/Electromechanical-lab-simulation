@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCTE3210 lab bench</title>
+<meta name="claude:search" content="A virtual copy of a Lab-Volt electromechanical training bench for practising lab-exam wiring, with a timed exam mode that shows a bare motor circuit, five written questions, an automatic wiring check and worked answers with tables and graphs. Both workstations are drawn module by module with their real terminal numbers and jack colours, and the user plugs banana leads between jacks, turns knobs and flips switches. It looks like the dark lab panels, on a desk-coloured canvas you can pan and zoom.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--desk:light-dark(#d6d2c9,#26282c);--side:light-dark(#ffffff,#17191c);--ink:light-dark(#16181b,#ecebe8);--mute:light-dark(#5d6168,#a3a7ad);--line:light-dark(#e2e0db,#2d3035);--bar:#14171b;--acc:#ffb000}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--desk);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--bar);color:#f2f2f2;display:flex;align-items:center;gap:10px;padding:8px 14px;flex-wrap:wrap}
+header h1{font-size:16px;font-weight:600;margin:0 12px 0 0;white-space:nowrap}
+header .grp{display:flex;gap:6px;align-items:center}
+header button{background:#262a30;color:#f2f2f2;border:1px solid #3a3f47;border-radius:7px;padding:6px 11px;min-height:34px}
+header button:hover{background:#30353c}
+header button:focus-visible,.chip:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+header .mode.on{background:#ffb000;color:#111;border-color:#ffb000;font-weight:600}
+header .note{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:1px;font-size:12.5px;line-height:1.35;color:#d6d6d6;text-align:right}header .note span[lang=ar]{font-size:15px;color:#ffd36b}header .note a{color:#9ec5ff}
+header .sep{width:1px;height:24px;background:#3a3f47;margin:0 4px}
+</style>
+<header>
+  <h1>MCTE3210 lab bench</h1>
+  <div class="grp"><button id="mFree" class="mode on">Free bench</button><button id="mExam" class="mode">Exam</button></div>
+  <span class="sep"></span>
+  <div class="grp">
+    <button id="bUndo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="bClear">Remove all leads</button>
+    <button id="bReset">Reset knobs and switches</button>
+  </div>
+  <span class="sep"></span>
+  <div class="grp">
+    <button id="bFit">Whole bench</button>
+    <button id="bLeft">Left workstation</button>
+    <button id="bRight">Right workstation</button>
+    <button id="bIn" aria-label="Zoom in">+</button>
+    <button id="bOut" aria-label="Zoom out">−</button>
+  </div>
+  <div class="note"><span dir="rtl" lang="ar">من رأى مني خيرًا فليدعُ لوالدي</span><span>If you face a problem using it: <a href="mailto:s145207@student.squ.edu.om">s145207@student.squ.edu.om</a></span></div>
+</header>
+<style>
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-height:0}
+#bench{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#bench.panning{cursor:grabbing}
+.ix{cursor:pointer}
+.hit:hover{stroke:var(--acc);stroke-width:3}
+.hit.pend{stroke:var(--acc);stroke-width:4}
+.lead{cursor:pointer}
+#tip{position:absolute;pointer-events:none;background:#101215;color:#f4f4f4;font-size:12.5px;padding:6px 9px;border-radius:6px;border:1px solid #333;max-width:280px;display:none;z-index:5}
+#tip b{font-weight:600;display:block}
+aside{width:290px;background:var(--side);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+aside section{padding:14px 16px;border-bottom:1px solid var(--line)}
+aside h2{font-size:13px;font-weight:600;margin:0 0 8px}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--ink);background:var(--side)}
+.chip[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+#info{font-size:13px;color:var(--mute);min-height:40px}
+#info b{color:var(--ink);font-weight:600}
+#leadsBox{flex:1;overflow:auto;padding:10px 16px}
+#leads{list-style:none;margin:0;padding:0}
+#leads li{display:flex;align-items:center;gap:8px;padding:6px 6px;border-radius:6px;font-size:12.5px}
+#leads li:hover,#leads li.sel{background:light-dark(#f2efe8,#23262b)}
+#leads .dot{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid #0006}
+#leads .t{flex:1}
+#leads button{border:0;background:none;color:var(--mute);font-size:16px;width:28px;height:28px;border-radius:6px}
+#leads button:hover{background:light-dark(#e6e2da,#30343a);color:var(--ink)}
+.help{font-size:12.5px;color:var(--mute);margin:0;padding-left:16px}
+.help li{margin:2px 0}
+</style>
+<main>
+  <div id="stage">
+    <svg id="bench" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1040" preserveAspectRatio="xMidYMid meet" aria-label="Virtual Lab-Volt bench"></svg>
+    <div id="tip"></div>
+  </div>
+<style>
+#exam{width:430px;background:var(--side);border-left:1px solid var(--line);overflow:auto;padding:14px 16px;display:none}
+#exam .top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+#exam .btns{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#exam .tm{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;margin-right:4px}#exam .tm.over{color:#c0392b}
+#exam .b{border:1px solid var(--line);background:var(--side);color:var(--ink);border-radius:7px;padding:6px 11px;min-height:36px}
+#exam .b:hover{background:light-dark(#f2efe8,#23262b)}#exam .b:focus-visible,.chip2:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#exam .b.p{background:#14171b;color:#fff;border-color:#14171b}#exam .b.big{width:100%;min-height:46px;font-size:16px;margin-top:14px}
+#exam .card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+#exam h3{font-size:14px;font-weight:600;margin:0 0 8px}#exam .intro p{margin:0 0 8px;font-size:14px}
+#exam .q{margin-bottom:12px}#exam .q:last-child{margin-bottom:0}#exam .q p{margin:0 0 6px;font-size:14px}
+#exam textarea{width:100%;min-height:62px;font:inherit;font-size:16px;padding:8px;border-radius:7px;border:1px solid var(--line);background:light-dark(#faf9f6,#1f2226);color:var(--ink);resize:vertical}
+#exam .sm{font-size:12.5px;color:var(--mute)}
+#exam .tw{overflow-x:auto}#exam table{border-collapse:collapse;width:100%;font-size:12.5px}#exam td,#exam th{border-bottom:1px solid var(--line);padding:4px 4px;text-align:center}#exam th{font-weight:600;color:var(--mute)}
+#exam .fb{font-size:13px;margin:6px 0 0;padding:6px 9px;border-radius:6px}.fb.s2{background:#dcf3e3;color:#14532d}.fb.s1{background:#fff3cd;color:#5c4300}.fb.s0{background:#fde2e2;color:#7f1d1d}
+#exam .score{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}#exam .big2{font-size:28px;font-weight:600}
+.pill{display:inline-block;font-size:13px;padding:4px 10px;border-radius:6px;font-weight:600}.pill.ok{background:#dcf3e3;color:#14532d}.pill.bad{background:#fde2e2;color:#7f1d1d}
+#exam .lst{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.55}#exam .lst li{margin:3px 0}#exam .lst.bad li{color:light-dark(#8a1c1c,#ff9b9b)}#exam .lst.warn li,.warn1{color:light-dark(#6b4e00,#f3d27a)}#exam .lst .okk{color:light-dark(#16602f,#8be0a6)}#exam .lst li.okk,#exam .lst li.warn1{list-style:none;margin-left:-16px}
+#exam .ma{margin:0;padding-left:18px;font-size:13.5px;line-height:1.6}#exam .ma li{margin-bottom:8px}#exam .qq{color:var(--mute)}
+#exam .tx2{margin:0;font-size:13.5px;line-height:1.65}#exam .eq{font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.9}
+#up{display:none;background:#fff3cd;color:#5c4300;border-radius:7px;padding:8px 12px;font-size:13.5px;margin-bottom:10px}
+.chips2{display:flex;gap:6px;flex-wrap:wrap}.chip2{border:1px solid var(--line);background:var(--side);color:var(--ink);border-radius:18px;padding:6px 12px;min-height:36px;font-size:13px}.chip2[aria-pressed=true]{background:#14171b;color:#fff;border-color:#14171b}
+.cirw{color:var(--ink)}.cir .s{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}.cir .o{fill:var(--side)}.cir .f{fill:currentColor}.cir .tx{fill:currentColor;font-family:Inter,sans-serif}
+</style>
+  <aside id="exam" aria-label="Exam"></aside>
+  <aside id="free">
+    <section>
+      <h2>Lead colour</h2>
+      <div class="chips" id="chips"></div>
+    </section>
+    <section>
+      <h2>Selected</h2>
+      <div id="info">Click a jack to start a lead.</div>
+    </section>
+    <section style="padding-bottom:6px"><h2 id="leadsTitle">Leads (0)</h2></section>
+    <div id="leadsBox"><ul id="leads"></ul></div>
+    <section style="border-top:1px solid var(--line);border-bottom:0">
+      <h2>How to use</h2>
+      <ul class="help">
+        <li>Click a jack, then another jack to plug a lead. Jacks can take several leads.</li>
+        <li>The 24 V low-power leads to the dynamometer and the data acquisition interface are already plugged in, as in the lab.</li>
+        <li>Click a lead to select it. Press Delete or double-click it to remove it.</li>
+        <li>Drag a knob up or down, or scroll on it. Click switches and selectors.</li>
+        <li>Drag empty space to move around. Scroll to zoom.</li>
+      </ul>
+    </section>
+  </aside>
+</main>
+<script src="circuits.js"></script>
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('bench');
+const JC={red:'#d22a2a',black:'#191919',blue:'#1d5cc4',yellow:'#f3c300',white:'#ece7d5',green:'#2e9a46'};
+const LC={red:'#d62828',black:'#151515',blue:'#1f5fc8',yellow:'#f0c419',green:'#2f9e44'};
+const LCN={red:'Red',black:'Black',blue:'Blue',yellow:'Yellow',green:'Green'};
+const terms={},ctlDefs={},ctlEls={},disp={};
+const FIXED=[['ps:24a','pm:LP1'],['ps:24b','pm:LP2'],['ps:24a','dai:LP1'],['ps:24b','dai:LP2']];
+let S={leads:[],ctl:{}},hist=[],pend=null,selLead=null,leadColor='auto',nextId=1;
+
+function E(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+function T(p,x,y,s,o={}){const e=E('text',Object.assign({x,y,fill:o.fill||'#e9e9e9','font-size':o.size||9,'text-anchor':o.anchor||'middle','font-weight':o.bold?700:400,'font-family':'Arial, Helvetica, sans-serif'},o.at||{}),p);e.textContent=s;return e}
+function Ln(p,x1,y1,x2,y2,c='#cfcfcf',w=1.3){return E('line',{x1,y1,x2,y2,stroke:c,'stroke-width':w},p)}
+
+const gFrame=E('g',{},svg),gMods=E('g',{},svg),gLeads=E('g',{},svg),gHit=E('g',{},svg),gTmp=E('g',{},svg);
+
+function frame(x,y,w,h,label){
+  E('rect',{x,y,width:w,height:h,rx:8,fill:'#101010',stroke:'#000','stroke-width':3},gFrame);
+  T(gFrame,x+w/2,y+36,'Lab-Volt',{size:22,bold:1,fill:'#f0f0f0',at:{'font-style':'italic'}});
+  if(label)T(gFrame,x+w/2+70,y+34,label,{size:9,fill:'#9a9a9a',anchor:'start'});
+  [275,485,695].forEach(r=>E('rect',{x:x+6,y:r-5,width:w-12,height:10,fill:'#1c1c1c'},gFrame));
+  E('rect',{x:x+30,y:y+h,width:40,height:12,fill:'#222'},gFrame);E('rect',{x:x+w-70,y:y+h,width:40,height:12,fill:'#222'},gFrame);
+}
+function emptyBay(x,y,w,h,vent){
+  E('rect',{x,y,width:w,height:h,fill:'#070707',stroke:'#1f1f1f'},gMods);
+  Ln(gMods,x+8,y+h-14,x+w-8,y+h-14,'#2a2a2a',3);Ln(gMods,x+8,y+14,x+w-8,y+14,'#1d1d1d',2);
+  if(vent)for(let i=0;i<5;i++)for(let j=0;j<4;j++)E('rect',{x:x+w-90+j*18,y:y+60+i*14,width:12,height:7,rx:2,fill:'#262626'},gMods);
+}
+function barcode(g,x,y){E('rect',{x,y,width:78,height:22,fill:'#f4f4f4'},g);let b=x+4;for(let i=0;i<22;i++){const w=[1,2,1,3,1,2][i%6];E('rect',{x:b,y:y+3,width:w,height:12,fill:'#222'},g);b+=w+1.6}T(g,x+39,y+20.5,'SQU · TECH SERV DEPT',{size:4.5,fill:'#333'})}
+function mk(key,name,x,y,w,h,title,sub,o={}){
+  const g=E('g',{transform:`translate(${x},${y})`},gMods);
+  E('rect',{x:0,y:0,width:w,height:h,rx:4,fill:'#1d1d1d',stroke:'#050505','stroke-width':2},g);
+  E('rect',{x:4,y:4,width:w-8,height:h-8,rx:3,fill:'none',stroke:'#2f2f2f'},g);
+  [[8,8],[w-8,8],[8,h-8],[w-8,h-8]].forEach(([a,b])=>E('circle',{cx:a,cy:b,r:2.2,fill:'#555'},g));
+  if(title)T(g,o.tx??12,19,title,{anchor:o.tx?'middle':'start',bold:1,size:o.ts||10.5});
+  if(sub)T(g,w-12,h-9,sub,{anchor:'end',size:8,fill:'#a0a0a0',at:{'font-style':'italic'}});
+  if(o.bc)barcode(g,o.bc[0],o.bc[1]);
+  return {g,key,name,x,y,w,h};
+}
+function jack(m,id,x,y,col,desc,pos,lab,r=8.5){
+  const k=m.key+':'+id,ax=m.x+x,ay=m.y+y;
+  terms[k]={x:ax,y:ay,col,name:m.name+' — '+(lab??id),desc:desc||''};
+  E('circle',{cx:x,cy:y,r:r+2.8,fill:'#0a0a0a'},m.g);
+  E('circle',{cx:x,cy:y,r,fill:JC[col],stroke:col==='black'?'#5a5a5a':'rgba(0,0,0,.45)','stroke-width':1.4},m.g);
+  E('circle',{cx:x,cy:y,r:r*.42,fill:'#1a1a1a'},m.g);
+  E('circle',{cx:x-.8,cy:y-.8,r:r*.16,fill:'#999'},m.g);
+  const h=E('circle',{cx:ax,cy:ay,r:r+3,fill:'transparent',stroke:'transparent',class:'ix hit','data-k':k},gHit);terms[k].hit=h;
+  if(pos){const t=lab??id,o={l:[-18,3.5],r:[18,3.5],t:[0,-14],b:[0,20]}[pos];T(m.g,x+o[0],y+o[1],t,{size:9.5,bold:1})}
+}
+function coilH(g,x1,x2,y,n=6){const r=(x2-x1)/(2*n);let d=`M${x1} ${y}`;for(let i=0;i<n;i++)d+=` a${r} ${r} 0 0 1 ${2*r} 0`;E('path',{d,fill:'none',stroke:'#dcdcdc','stroke-width':1.4},g)}
+function coilV(g,x,y1,y2,n=5){const r=(y2-y1)/(2*n);let d=`M${x} ${y1}`;for(let i=0;i<n;i++)d+=` a${r} ${r} 0 0 1 0 ${2*r}`;E('path',{d,fill:'none',stroke:'#dcdcdc','stroke-width':1.4},g)}
+function zigH(g,x1,x2,y){const n=6,s=(x2-x1)/n;let d=`M${x1} ${y}`;for(let i=0;i<n;i++)d+=` l${s/2} ${i%2?6:-6} l${s/2} ${i%2?-6:6}`;E('path',{d,fill:'none',stroke:'#dcdcdc','stroke-width':1.3},g)}
+function zigV(g,x,y1,y2){const n=6,s=(y2-y1)/n;let d=`M${x} ${y1}`;for(let i=0;i<n;i++)d+=` l${i%2?5:-5} ${s/2} l${i%2?-5:5} ${s/2}`;E('path',{d,fill:'none',stroke:'#dcdcdc','stroke-width':1.3},g)}
+function capH(g,x,y){Ln(g,x-3,y-9,x-3,y+9,'#ddd',1.8);Ln(g,x+3,y-9,x+3,y+9,'#ddd',1.8)}
+function capV(g,x,y){Ln(g,x-9,y-3,x+9,y-3,'#ddd',1.8);Ln(g,x-9,y+3,x+9,y+3,'#ddd',1.8)}
+function diode(g,x,y,gate){E('path',{d:`M${x-7} ${y-6} L${x+7} ${y-6} L${x} ${y+5} Z`,fill:'#ddd'},g);Ln(g,x-7,y+6,x+7,y+6,'#ddd',1.8);if(gate)Ln(g,x+3,y+3,x+11,y+10,'#ddd',1.3)}
+function igbt(g,x,y){Ln(g,x,y-14,x,y+14);Ln(g,x-5,y-9,x-5,y+9,'#ddd',2);Ln(g,x-12,y,x-5,y);E('path',{d:`M${x+9} ${y+5} L${x+15} ${y-4} L${x+3} ${y-4} Z`,fill:'#ddd'},g);Ln(g,x+3,y+5,x+15,y+5);Ln(g,x,y-10,x+9,y-10);Ln(g,x,y+10,x+9,y+10);Ln(g,x+9,y-10,x+9,y-4);Ln(g,x+9,y+5,x+9,y+10)}
+function swH(g,x1,x2,y){E('circle',{cx:x1,cy:y,r:2,fill:'#ddd'},g);E('circle',{cx:x2,cy:y,r:2,fill:'#ddd'},g);Ln(g,x1,y,x2-3,y-9,'#ddd',1.5)}
+function windowBox(g,x,y,w,h,kind){
+  E('rect',{x,y,width:w,height:h,rx:3,fill:'#262b31',stroke:'#4d535b','stroke-width':1.5},g);
+  const cx=x+w/2,cy=y+h/2,r=Math.min(w,h)*.38;
+  E('circle',{cx,cy,r,fill:kind==='blue'?'#2a4fa0':'#3a3f46',stroke:'#5f656d'},g);
+  E('circle',{cx,cy,r:r*.55,fill:'#9aa0a7',stroke:'#c9ccd0'},g);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;E('circle',{cx:cx+Math.cos(a)*r*.78,cy:cy+Math.sin(a)*r*.78,r:2,fill:'#777'},g)}
+  E('circle',{cx,cy,r:r*.18,fill:'#2a2a2a'},g);
+  Ln(g,x+10,y+h-10,x+40,y+10,'rgba(255,255,255,.08)',6);
+}
+function led(g,m,x,y,id,col){const c=E('circle',{cx:x,cy:y,r:4,fill:'#2a2a2a',stroke:'#000'},g);disp[id]={el:c,col}}
+
+function knob(m,x,y,r,id,o={}){
+  const def=o.def??0;ctlDefs[id]={type:'knob',def,min:o.min??0,max:o.max??100};
+  const g=E('g',{class:'ix knob','data-c':id},m.g);
+  if(o.ticks!==false){for(let i=0;i<=10;i++){const a=(-135+27*i)*Math.PI/180,r1=r+4,r2=r+(i%5?7:10);Ln(g,x+Math.sin(a)*r1,y-Math.cos(a)*r1,x+Math.sin(a)*r2,y-Math.cos(a)*r2,'#bbb',1)}}
+  if(o.nums){[0,20,40,60,80,100].forEach((v,i)=>{const a=(-135+54*i)*Math.PI/180;T(g,x+Math.sin(a)*(r+17),y-Math.cos(a)*(r+17)+3,String(v),{size:7.5,fill:'#cfcfcf'})})}
+  if(o.ends){T(g,x-r-6,y+r+10,o.ends[0],{size:6.5,fill:'#bbb'});T(g,x+r+6,y+r+10,o.ends[1],{size:6.5,fill:'#bbb'})}
+  E('circle',{cx:x,cy:y,r,fill:o.face||'#262626',stroke:'#7a7a7a','stroke-width':1.5},g);
+  E('circle',{cx:x,cy:y,r:r*.72,fill:o.cap||'#333',stroke:'#555'},g);
+  const p=E('g',{},g);Ln(p,x,y-r*.15,x,y-r*.95,'#f2f2f2',Math.max(2,r*.12));
+  ctlEls[id]={rot:p,x,y};
+  if(o.label)T(m.g,x,y+r+(o.ends?22:16),o.label,{size:7,fill:'#cfcfcf'});
+}
+function toggle(m,x,y,id,labs,def=true,desc){
+  ctlDefs[id]={type:'toggle',def,desc};
+  const g=E('g',{class:'ix tog','data-c':id},m.g);
+  E('rect',{x:x-7,y:y-12,width:14,height:24,rx:3,fill:'#2b2b2b',stroke:'#808080'},g);
+  E('circle',{cx:x,cy:y,r:3.5,fill:'#111'},g);
+  const lev=E('line',{x1:x,y1:y,x2:x,y2:y-11,stroke:'#e6e6e6','stroke-width':3.5,'stroke-linecap':'round'},g);
+  if(labs){T(m.g,x,y-17,labs[0],{size:7,fill:'#ddd'});T(m.g,x,y+23,labs[1],{size:7,fill:'#ddd'})}
+  ctlEls[id]={lev,x,y};
+}
+function selector(m,x,y,r,id,pos,def=0,label){
+  ctlDefs[id]={type:'sel',def,pos};
+  const g=E('g',{class:'ix sel','data-c':id},m.g);
+  E('circle',{cx:x,cy:y,r:r+2,fill:'#111'},g);E('circle',{cx:x,cy:y,r,fill:'#2e2e2e',stroke:'#8a8a8a','stroke-width':1.4},g);
+  const p=E('g',{},g);E('rect',{x:x-2,y:y-r+1,width:4,height:r,rx:1.5,fill:'#f2f2f2'},p);
+  const t=T(m.g,x,y+r+11,'',{size:7.5,bold:1,fill:'#ffd36b'});
+  if(label)T(m.g,x,y-r-6,label,{size:6.5,fill:'#cfcfcf'});
+  ctlEls[id]={rot:p,x,y,t,n:pos.length};
+}
+
+/* ---------- LEFT WORKSTATION ---------- */
+frame(20,20,960,1000,'8134-20');
+{const m=mk('tr','Transformer',40,70,300,200,'TRANSFORMER','Lab-Volt 8341',{bc:[208,8]});const g=m.g;
+ T(g,150,40,'240 V   0.25 A',{size:7.5,fill:'#ccc'});
+ jack(m,'1',40,55,'yellow','Winding 1–2','b');jack(m,'2',260,55,'yellow','Winding 1–2','b');Ln(g,51,55,90,55);coilH(g,90,210,55);Ln(g,210,55,249,55);
+ T(g,82,96,'120 V',{size:7,fill:'#ccc'});T(g,152,96,'88 V',{size:7,fill:'#ccc'});T(g,222,96,'32 V',{size:7,fill:'#ccc'});
+ jack(m,'3',40,112,'yellow','Winding 3–4','b');jack(m,'7',120,112,'yellow','Tap 7 on winding 3–4','b');jack(m,'8',185,112,'yellow','Tap 8 on winding 3–4','b');jack(m,'4',260,112,'yellow','Winding 3–4','b');
+ coilH(g,52,108,112,4);coilH(g,132,173,112,3);coilH(g,197,248,112,4);
+ T(g,95,150,'120 V',{size:7,fill:'#ccc'});T(g,205,150,'120 V',{size:7,fill:'#ccc'});
+ jack(m,'5',40,165,'yellow','Winding 5–6','b');jack(m,'9',150,165,'yellow','Centre tap 9 on winding 5–6','b');jack(m,'6',260,165,'yellow','Winding 5–6','b');
+ coilH(g,52,138,165,5);coilH(g,162,248,165,5);
+ T(g,150,192,'RATING  60 VA · 240 V ~ · 50 Hz',{size:6.5,fill:'#aaa'});}
+{const m=mk('tl','Three-Phase Transmission Line',350,70,300,200,'THREE-PHASE TRANSMISSION LINE','Lab-Volt 8329',{tx:150,ts:9.5});const g=m.g;
+ [['1','red',48],['2','white',88],['3','blue',128],['N1','black',168]].forEach(([i,c,y])=>jack(m,i,32,y,c,i==='N1'?'Neutral (sending end)':'Line '+i+' (sending end)','l',i==='N1'?'N':i));
+ [['4','red',48],['5','white',88],['6','blue',128],['N2','black',168]].forEach(([i,c,y])=>jack(m,i,268,y,c,i==='N2'?'Neutral (receiving end)':'Line '+i+' (receiving end)','r',i==='N2'?'N':i));
+ [95,205].forEach(px=>{E('path',{d:`M${px-14} 120 L${px} 38 L${px+14} 120 M${px-10} 96 L${px+10} 96 M${px-6} 70 L${px+6} 70 M${px-18} 52 L${px+18} 52`,fill:'none',stroke:'#ddd','stroke-width':1.3},g)});
+ [0,1,2].forEach(i=>{const y=52+i*0;E('path',{d:`M${77+i*0} ${52+i*6} Q150 ${66+i*6} ${223} ${52+i*6}`,fill:'none',stroke:'#bbb'},g)});
+ Ln(g,43,48,77,52,'#888',1);Ln(g,43,88,77,58,'#888',1);Ln(g,43,128,77,64,'#888',1);Ln(g,223,52,257,48,'#888',1);Ln(g,223,58,257,88,'#888',1);Ln(g,223,64,257,128,'#888',1);
+ toggle(m,150,112,'tl_sw',['I','O'],true);
+ selector(m,150,165,11,'tl_x',['0 Ω','400 Ω','800 Ω'],1,'LINE IMPEDANCE');
+ T(g,150,197,'LINE VOLTAGE 240/415 V · LINE CURRENT 0.5 A',{size:5.5,fill:'#999'});}
+{const m=mk('ps','Power Supply',660,70,300,410,'POWER SUPPLY','Lab-Volt 8821-2A',{bc:[128,6]});const g=m.g;
+ E('rect',{x:16,y:32,width:110,height:92,rx:4,fill:'#ebe6d8',stroke:'#888'},g);
+ for(let i=0;i<=10;i++){const a=(-50+10*i)*Math.PI/180,cx=71,cy=112;Ln(g,cx+Math.sin(a)*56,cy-Math.cos(a)*56,cx+Math.sin(a)*(i%2?61:64),cy-Math.cos(a)*(i%2?61:64),'#222',1);if(i%2===0)T(g,cx+Math.sin(a)*71,cy-Math.cos(a)*71+3,String(i*50),{size:6.5,fill:'#222'})}
+ E('path',{d:'M28.1 76 A56 56 0 0 1 113.9 76',fill:'none',stroke:'#222'},g);
+ T(g,71,98,'V',{size:11,bold:1,fill:'#222'});T(g,71,108,'AC / DC',{size:6,fill:'#444'});
+ disp.needle=E('line',{x1:71,y1:112,x2:71,y2:58,stroke:'#b21d1d','stroke-width':1.6},g);E('circle',{cx:71,cy:112,r:4,fill:'#333'},g);
+ selector(m,170,72,13,'ps_sel',['4-5','5-6','4-6','4-N','5-N','6-N','7-N','8-N'],0,'VOLTMETER');
+ ['L1','L2','L3'].forEach((l,i)=>{const c=E('circle',{cx:224+i*24,cy:40,r:7,fill:'#5a3a1a',stroke:'#000'},g);disp['lamp'+i]={el:c};T(g,224+i*24,58,l,{size:6.5})});
+ knob(m,232,122,26,'ps_v',{nums:1,face:'#cfcfcf',cap:'#e2e2e2',label:''});ctlEls.ps_v.rot.firstChild.setAttribute('stroke','#222');
+ disp.pv=T(g,232,172,'0 %',{size:8,bold:1,fill:'#ffd36b'});
+ T(g,60,142,'POWER',{size:7.5,bold:1});
+ E('rect',{x:22,y:148,width:76,height:48,rx:3,fill:'#d6d6d6',stroke:'#777'},g);
+ const pg=E('g',{class:'ix','data-c':'ps_main'},g);E('rect',{x:22,y:148,width:76,height:48,fill:'transparent'},pg);
+ ctlDefs.ps_main={type:'toggle',def:false};ctlEls.ps_main={levers:[0,1,2].map(i=>E('rect',{x:30+i*22,y:168,width:16,height:22,rx:2,fill:'#3a3a3a',stroke:'#111'},pg)),main:1};
+ T(g,108,156,'I',{size:8,bold:1});T(g,108,193,'O',{size:8,bold:1});
+ E('rect',{x:14,y:214,width:96,height:76,rx:3,fill:'none',stroke:'#7d7d7d'},g);T(g,62,226,'24 V   3 A   ~',{size:7.5,bold:1});
+ const rg=E('g',{class:'ix','data-c':'ps_24'},g);ctlDefs.ps_24={type:'toggle',def:false};
+ E('rect',{x:24,y:236,width:20,height:42,rx:3,fill:'#111'},rg);ctlEls.ps_24={rock:E('rect',{x:27,y:239,width:14,height:18,rx:2,fill:'#8a1010'},rg)};
+ T(g,34,286,'O / I',{size:6,fill:'#bbb'});
+ jack(m,'24a',72,244,'black','24 V AC low-power output (feeds the LOW POWER INPUT of the dynamometer and the data acquisition interface)',null,'24 V ~ output');jack(m,'24b',72,272,'black','24 V AC low-power output',null,'24 V ~ output');
+ E('circle',{cx:38,cy:318,r:10,fill:'#555',stroke:'#999'},g);T(g,38,340,'RESET',{size:6.5});
+ jack(m,'GND',80,318,'green','Ground','b','⏚');
+ const box=(x,y,w,h,t1,t2)=>{E('rect',{x,y,width:w,height:h,rx:3,fill:'none',stroke:'#7d7d7d'},g);T(g,x+w/2,y+11,t1,{size:6.3,bold:1});T(g,x+w/2,y+20,t2,{size:8,bold:1})};
+ box(118,210,56,192,'240/415 V 10 A','~');box(180,210,56,192,'0-240/415 V 3 A','~');box(242,210,50,90,'0-240 V 5 A','=');box(242,306,50,96,'240 V 1 A','=');
+ [['1','red',246],['2','white',284],['3','blue',322],['N1','black',362]].forEach(([i,c,y])=>jack(m,i,152,y,c,i==='N1'?'Neutral of fixed 3-phase AC':'Fixed 3-phase AC, line '+i,'l',i==='N1'?'N':i));
+ [['4','red',246],['5','white',284],['6','blue',322],['N2','black',362]].forEach(([i,c,y])=>jack(m,i,214,y,c,i==='N2'?'Neutral of variable 3-phase AC':'Variable 3-phase AC, line '+i+' (set by the voltage knob)','l',i==='N2'?'N':i));
+ jack(m,'7',274,244,'red','Variable DC + (0–240 V, set by the voltage knob)','l','7');jack(m,'N3',274,280,'black','Variable DC − (N)','l','N');
+ jack(m,'8',274,340,'red','Fixed DC + (240 V, 1 A)','l','8');jack(m,'N4',274,378,'black','Fixed DC − (N)','l','N');}
+{const m=mk('t3','Three-Phase Transformer',40,280,300,200,'THREE-PHASE TRANSFORMER','Lab-Volt 8348',{bc:[208,8]});const g=m.g;
+ [[55,'red',1],[150,'white',6],[245,'blue',11]].forEach(([cx,c,n])=>{
+  const px=cx-28,sx=cx+24;
+  jack(m,String(n),px,48,c,'Primary winding '+n+'–'+(n+1)+' (415 V)','t');jack(m,String(n+1),px,152,c,'Primary winding '+n+'–'+(n+1),'b');coilV(g,px,60,140,5);
+  Ln(g,cx-4,55,cx-4,145,'#888',1.5);Ln(g,cx,55,cx,145,'#888',1.5);
+  jack(m,String(n+2),sx,48,c,'Secondary winding '+(n+2)+'–'+(n+3)+' (240 V)','r');jack(m,String(n+3),sx,100,c,'Secondary tap '+(n+3),'r');jack(m,String(n+4),sx,152,c,'Secondary winding '+(n+3)+'–'+(n+4),'r');
+  coilV(g,sx,60,88,2);coilV(g,sx,112,140,2);
+  T(g,px+14,100,'415 V',{size:6,fill:'#bbb',at:{transform:`rotate(-90 ${px+14} 100)`}});
+ });
+ T(g,150,188,'RATING  0.2 kVA · 415 / 240 V · 50 Hz',{size:6.5,fill:'#aaa'});}
+{const m=mk('dai','Data Acquisition Interface',350,280,300,200,'DATA ACQUISITION INTERFACE','Lab-Volt 9063',{bc:[212,26],ts:9.5});const g=m.g;
+ E('rect',{x:10,y:28,width:88,height:154,rx:3,fill:'none',stroke:'#777'},g);T(g,54,40,'VOLTAGES',{size:7,bold:1});
+ E('rect',{x:104,y:28,width:88,height:154,rx:3,fill:'none',stroke:'#777'},g);T(g,148,40,'CURRENTS',{size:7,bold:1});
+ [1,2,3].forEach((n,i)=>{const y=62+i*40;
+  T(g,24,y+4,'E'+n,{size:9,bold:1});jack(m,'E'+n+'+',52,y,'red','Voltage input E'+n+' (+). Measures like a voltmeter: connect across.',null,'E'+n+' +');jack(m,'E'+n+'-',80,y,'black','Voltage input E'+n+' (−)',null,'E'+n+' −');
+  T(g,118,y+4,'I'+n,{size:9,bold:1});jack(m,'I'+n+'+',146,y,'red','Current input I'+n+' (+). Measures like an ammeter: connect in series.',null,'I'+n+' +');jack(m,'I'+n+'-',174,y,'black','Current input I'+n+' (−)',null,'I'+n+' −');
+ });
+ T(g,66,52,'+          −',{size:7,fill:'#ccc'});T(g,160,52,'+          −',{size:7,fill:'#ccc'});
+ T(g,54,176,'±500 V MAX',{size:6,fill:'#aaa'});T(g,148,176,'±4 A MAX',{size:6,fill:'#aaa'});
+ E('rect',{x:198,y:56,width:94,height:70,rx:3,fill:'none',stroke:'#777'},g);T(g,245,66,'AUX. ANALOG INPUTS',{size:6,bold:1});
+ for(let i=0;i<8;i++)jack(m,'AI'+(i+1),212+(i%4)*22,84+Math.floor(i/4)*26,'yellow','Auxiliary analog input '+(i+1),null,'AI'+(i+1),5.5);
+ T(g,222,146,'LOW POWER INPUT',{size:6,bold:1});
+ jack(m,'LP1',208,162,'black','Low-power input (24 V AC) — supplies this module',null,'LOW POWER IN',6);jack(m,'LP2',236,162,'black','Low-power input (24 V AC) — supplies this module',null,'LOW POWER IN',6);
+ led(g,m,256,162,'led_dai');T(g,256,176,'POWER',{size:5.5,fill:'#aaa'});
+ E('rect',{x:268,y:150,width:20,height:12,rx:2,fill:'#bbb'},g);T(g,278,174,'USB',{size:6,fill:'#aaa'});}
+function load(key,name,x,y,title,sub,kind,vals,desc){
+ const m=mk(key,name,x,y,300,200,title,sub,{bc:[208,6]});const g=m.g;
+ [[55,'red',1,4],[150,'white',2,5],[245,'blue',3,6]].forEach(([cx,c,a,b],s)=>{
+  jack(m,String(a),cx,40,c,name+' section '+(s+1)+', top terminal','r');jack(m,String(b),cx,172,c,name+' section '+(s+1)+', bottom terminal','r');
+  Ln(g,cx,51,cx,58);Ln(g,cx-30,58,cx+30,58);Ln(g,cx,161,cx,152);Ln(g,cx-30,152,cx+30,152);
+  [-30,0,30].forEach((dx,bi)=>{const bx=cx+dx;Ln(g,bx,58,bx,66);toggle(m,bx,78,`${key}_s${s}_${bi}`,null,false,vals[bi]);
+   Ln(g,bx,90,bx,98);
+   if(kind==='R')zigV(g,bx,98,124);else if(kind==='L')coilV(g,bx,98,124,3);else{Ln(g,bx,98,bx,108);capV(g,bx,111);Ln(g,bx,114,bx,124)}
+   Ln(g,bx,124,bx,152);E('rect',{x:bx-15,y:131,width:30,height:11,fill:'#1d1d1d'},g);T(g,bx,139.5,vals[bi],{size:6.3,fill:'#ddd'});
+  });
+ });
+ T(g,150,194,desc,{size:6.3,fill:'#aaa'});
+}
+load('cl','Capacitive Load',40,490,'CAPACITIVE LOAD','Lab-Volt 8331','C',['0.66 µF','1.33 µF','2.65 µF'],'4800 Ω / 2400 Ω / 1200 Ω at 50 Hz · 240 V ~');
+load('il','Inductive Load',350,490,'INDUCTIVE LOAD','Lab-Volt 8321','L',['15.3 H','7.6 H','3.8 H'],'4800 Ω / 2400 Ω / 1200 Ω at 50 Hz · 240 V ~');
+load('rl','Resistive Load',660,490,'RESISTIVE LOAD','Lab-Volt 8311','R',['4800 Ω','2400 Ω','1200 Ω'],'Branches in parallel · 4800 ∥ 1200 = 960 Ω');
+{const m=mk('cs','Capacitor-Start Motor',40,700,300,300,'Capacitor-Start Motor   LabVolt Series 8251-0A','FESTO',{ts:9,bc:[200,24]});const g=m.g;
+ E('rect',{x:30,y:52,width:160,height:58,rx:3,fill:'#262b31',stroke:'#4d535b','stroke-width':1.5},g);E('circle',{cx:110,cy:81,r:20,fill:'#3a3f46',stroke:'#666'},g);E('circle',{cx:110,cy:81,r:8,fill:'#9aa0a7'},g);
+ E('circle',{cx:150,cy:152,r:30,fill:'#2a2a2a',stroke:'#777','stroke-width':1.5},g);for(let i=0;i<6;i++){const a=i*Math.PI/3;E('circle',{cx:150+Math.cos(a)*21,cy:152+Math.sin(a)*21,r:2.4,fill:'#888'},g)}E('circle',{cx:150,cy:152,r:7,fill:'#111',stroke:'#999'},g);
+ [[16,30],[284,30]].forEach(([x,y])=>{E('circle',{cx:x,cy:y,r:6,fill:'#c0201f',stroke:'#000'},g)});T(g,272,46,'RESET',{size:6,fill:'#bbb'});
+ T(g,150,192,'240 V',{size:7,fill:'#ccc'});
+ jack(m,'1',95,205,'red','Main winding 1–2','l');jack(m,'2',205,205,'red','Main winding 1–2','r');Ln(g,106,205,115,205);coilH(g,115,185,205,5);Ln(g,185,205,194,205);
+ T(g,150,222,'MAIN WINDING',{size:6.3,fill:'#bbb'});
+ T(g,237,230,'CENTRIFUGAL SWITCH',{size:6.3,fill:'#bbb'});
+ jack(m,'6',205,248,'yellow','Centrifugal switch 6–7: closed at rest, opens at about 75 % of normal speed','l');jack(m,'7',270,248,'yellow','Centrifugal switch 6–7','r');Ln(g,216,248,226,248);swH(g,228,250,248);Ln(g,252,248,259,248);
+ T(g,96,266,'AUXILIARY WINDING',{size:6.3,fill:'#bbb'});T(g,205,266,'CAPACITOR',{size:6.3,fill:'#bbb'});
+ jack(m,'3',40,280,'blue','Auxiliary winding 3–4 (fine wire, intermittent duty)','b');jack(m,'4',150,280,'blue','Junction of auxiliary winding and capacitor','b');jack(m,'5',265,280,'blue','Start capacitor 4–5','b');
+ Ln(g,51,280,62,280);coilH(g,62,128,280,4);Ln(g,128,280,139,280);Ln(g,161,280,202,280);capH(g,205,280);Ln(g,208,280,254,280);
+}
+{const m=mk('pm','Prime Mover / Dynamometer',350,700,300,300,'PRIME MOVER / DYNAMOMETER','Lab-Volt 8960-2',{tx:150});const g=m.g;
+ windowBox(g,28,28,244,112);barcode(g,40,34);
+ T(g,30,154,'TORQUE',{size:6.3,bold:1});T(g,62,154,'SPEED',{size:6.3,bold:1});T(g,109,154,'SHAFT ENCODER',{size:6.3,bold:1});
+ jack(m,'T',30,170,'yellow','Torque output (analog signal to E/AI)',null,'T');jack(m,'N',62,170,'yellow','Speed output (analog signal)',null,'N');
+ jack(m,'A',96,170,'yellow','Shaft encoder output A',null,'A',6.5);jack(m,'B',122,170,'yellow','Shaft encoder output B',null,'B',6.5);
+ selector(m,158,172,11,'pm_disp',['SPEED (N)','TORQUE (T)','POWER (P)'],0,'DISPLAY');
+ E('rect',{x:186,y:154,width:72,height:30,rx:2,fill:'#160505',stroke:'#444'},g);
+ disp.pm=T(g,251,176,'',{size:18,anchor:'end',fill:'#ff3b2f',at:{'font-family':'monospace','font-weight':700}});
+ led(g,m,272,160,'led_os');T(g,272,152,'O.S.',{size:5.5,fill:'#aaa'});led(g,m,272,178,'led_oh');
+ T(g,46,214,'PRIME MOVER INPUT',{size:6.3,bold:1});
+ jack(m,'PM+',30,232,'red','Prime mover input (+)','b','+');jack(m,'PM-',62,232,'black','Prime mover input (−)','b','−');
+ T(g,100,208,'MODE',{size:6.3,bold:1});toggle(m,100,236,'pm_mode',['P.M.','DYN.'],true);
+ T(g,195,206,'DYNAMOMETER LOAD CONTROL',{size:6.3,bold:1});
+ toggle(m,144,236,'pm_lcm',['MAN.','EXT.'],true);
+ knob(m,190,236,14,'pm_load',{ends:['MIN','MAX'],label:''});
+ jack(m,'EXT',240,232,'yellow','External load-control input',null,'EXT',6.5);T(g,240,250,'EXT. IN',{size:6,fill:'#ccc'});
+ led(g,m,276,232,'led_pm');T(g,276,246,'ON',{size:5.5,fill:'#aaa'});
+ T(g,226,266,'LOW POWER INPUT  24 V ~',{size:6.3,bold:1});
+ jack(m,'LP1',206,282,'black','Low-power input (24 V AC) — powers the dynamometer electronics',null,'LOW POWER IN',6.5);jack(m,'LP2',236,282,'black','Low-power input (24 V AC)',null,'LOW POWER IN',6.5);
+ T(g,40,288,'0–2500 r/min · ±3 N·m',{size:6,fill:'#999',anchor:'start'});}
+{const m=mk('dc','DC Motor/Generator',660,700,300,300,'DC MOTOR / GENERATOR','Lab-Volt 8211',{tx:150});const g=m.g;
+ windowBox(g,28,28,244,118);barcode(g,184,34);
+ T(g,150,160,'ARMATURE   240 V   1.1 A',{size:6.5,fill:'#ccc'});
+ jack(m,'1',55,180,'red','Armature 1–2 (E_A is measured across it)','l');jack(m,'2',245,180,'red','Armature 1–2','r');
+ Ln(g,66,180,128,180);Ln(g,172,180,234,180);E('circle',{cx:150,cy:180,r:18,fill:'none',stroke:'#ddd','stroke-width':1.4},g);E('rect',{x:126,y:176,width:6,height:8,fill:'#ddd'},g);E('rect',{x:168,y:176,width:6,height:8,fill:'#ddd'},g);
+ T(g,103,208,'SERIES WINDING',{size:6.3,fill:'#bbb'});
+ jack(m,'3',55,222,'yellow','Series winding 3–4 (few turns of heavy wire)','l');jack(m,'4',150,222,'yellow','Series winding 3–4','r');Ln(g,66,222,74,222);coilH(g,74,131,222,4);Ln(g,131,222,139,222);
+ T(g,103,250,'SHUNT WINDING',{size:6.3,fill:'#bbb'});
+ jack(m,'5',55,264,'blue','Shunt (field) winding 5–6','l');jack(m,'6',150,264,'blue','Shunt (field) winding 5–6','r');Ln(g,66,264,74,264);coilH(g,74,131,264,5);Ln(g,131,264,139,264);
+ T(g,236,200,'FIELD RHEOSTAT',{size:6.3,fill:'#bbb'});knob(m,236,226,15,'dc_rh',{ticks:true,def:50});
+ jack(m,'7',200,268,'blue','Field rheostat 7–8 (adjusts I_F)','l');jack(m,'8',268,268,'blue','Field rheostat 7–8','r');Ln(g,211,268,218,268);zigH(g,218,250,268);Ln(g,250,268,257,268);Ln(g,222,278,248,258,'#ddd',1.2);
+ T(g,20,291,'MOTOR 175 W · 1500 r/min · 240 V · 1.1 A',{size:5.8,fill:'#aaa',anchor:'start'});}
+
+/* ---------- RIGHT WORKSTATION ---------- */
+frame(1020,20,960,1000,'');
+{const m=mk('ig','IGBT Chopper/Inverter',1040,70,300,200,'IGBT Chopper / Inverter   LabVolt Series 8837-A','FESTO',{ts:8.5});const g=m.g;
+ E('rect',{x:10,y:30,width:72,height:126,rx:3,fill:'none',stroke:'#777'},g);T(g,46,42,'SWITCHING CONTROL',{size:5.8,bold:1});
+ E('rect',{x:18,y:52,width:18,height:42,rx:3,fill:'#444',stroke:'#999'},g);
+ for(let i=0;i<6;i++)jack(m,'SC'+(i+1),52+(i%2)*20,58+Math.floor(i/2)*24,'yellow','Switching control input '+(i+1),null,'SC'+(i+1),5.5);
+ T(g,46,148,'INPUTS',{size:5.8,fill:'#bbb'});
+ jack(m,'1',108,46,'red','DC bus +','l');jack(m,'2',108,166,'black','DC bus −','l');Ln(g,119,46,262,46);Ln(g,119,166,262,166);
+ [[160,'red','3'],[210,'white','4'],[262,'blue','5']].forEach(([x,c,id],i)=>{Ln(g,x,46,x,64);igbt(g,x,78);Ln(g,x,92,x,95);jack(m,id,x,106,c,'Inverter output '+id,'r');Ln(g,x,117,x,120);igbt(g,x,134);Ln(g,x,148,x,166);});
+ ['OVERLOAD','OVERVOLT.','OVERCURR.'].forEach((t,i)=>led(g,m,286,40+i*14,'led_ig'+i));
+ jack(m,'G',140,186,'green','Ground','r','⏚',6.5);
+ jack(m,'LP1',212,186,'black','Low-power input (24 V AC)',null,'LOW POWER IN',6);jack(m,'LP2',236,186,'black','Low-power input (24 V AC)',null,'LOW POWER IN',6);}
+{const m=mk('fg','Function Generator',1350,70,100,200,'FUNCTION','',{tx:50,ts:8});const g=m.g;T(g,50,29,'GENERATOR',{size:8,bold:1});
+ for(let i=0;i<3;i++)E('rect',{x:12,y:42+i*16,width:16,height:11,rx:2,fill:'#bbb'},g);T(g,20,96,'FUNCTION',{size:5.5,fill:'#bbb'});
+ for(let i=0;i<4;i++)E('rect',{x:12,y:106+i*14,width:16,height:10,rx:2,fill:'#bbb'},g);T(g,20,172,'RANGE',{size:5.5,fill:'#bbb'});
+ E('circle',{cx:72,cy:54,r:10,fill:'#888',stroke:'#ccc'},g);E('circle',{cx:72,cy:54,r:4,fill:'#222'},g);T(g,72,74,'SYNC OUT',{size:5.5,fill:'#bbb'});
+ knob(m,70,106,11,'fg_f',{ticks:true,label:'FREQUENCY'});knob(m,70,150,9,'fg_l',{ticks:true,label:'LEVEL'});
+ jack(m,'OUT',38,186,'yellow','Function generator output',null,'OUT',6.5);jack(m,'COM',68,186,'black','Function generator common',null,'COM',6.5);}
+{E('rect',{x:1452,y:70,width:198,height:200,fill:'#070707',stroke:'#1f1f1f'},gMods);for(let i=0;i<5;i++)E('ellipse',{cx:1540+i*4,cy:210-i*6,rx:70-i*6,ry:10,fill:'none',stroke:'#4b4b4b','stroke-width':2},gMods);}
+emptyBay(1660,70,300,410,true);
+{const m=mk('th','Power Thyristors',1040,280,300,200,'Power Thyristors   LabVolt Series 8841-2A','FESTO',{ts:8.5});const g=m.g;
+ E('rect',{x:10,y:30,width:84,height:130,rx:3,fill:'none',stroke:'#777'},g);T(g,52,42,'FIRING CONTROL',{size:5.8,bold:1});
+ E('rect',{x:18,y:52,width:18,height:42,rx:3,fill:'#444',stroke:'#999'},g);
+ for(let i=0;i<6;i++)jack(m,'FC'+(i+1),54+(i%2)*22,58+Math.floor(i/2)*24,'yellow','Firing control input '+(i+1),null,'FC'+(i+1),5.5);
+ jack(m,'SY',54,136,'yellow','Sync output',null,'SYNC',5.5);jack(m,'INH',76,136,'yellow','Inhibit input',null,'INHIBIT',5.5);
+ [[130,'red',1],[180,'white',2],[230,'blue',3]].forEach(([x,c,n])=>{
+  jack(m,'Q'+n+'A',x,42,c,'Thyristor Q'+n+' anode',null,'Q'+n+' A');jack(m,'Q'+n+'K',x,92,c,'Thyristor Q'+n+' cathode',null,'Q'+n+' K');
+  Ln(g,x,53,x,59);diode(g,x,67,1);Ln(g,x,73,x,81);
+  jack(m,'Q'+(n+3)+'A',x,118,c,'Thyristor Q'+(n+3)+' anode',null,'Q'+(n+3)+' A');jack(m,'Q'+(n+3)+'K',x,168,c,'Thyristor Q'+(n+3)+' cathode',null,'Q'+(n+3)+' K');
+  Ln(g,x,129,x,135);diode(g,x,143,1);Ln(g,x,149,x,157);
+ });
+ for(let i=0;i<6;i++){E('circle',{cx:272,cy:40+i*24,r:6,fill:'#3a3a3a',stroke:'#999'},g)}T(g,272,186,'RESET',{size:5.5,fill:'#bbb'});}
+{const sm=(key,name,x,t1,t2)=>mk(key,name,x,280,75,200,'','',{});
+ {const m=sm('p15','DC Power Supply',1350);const g=m.g;T(g,37,20,'POWER',{size:7,bold:1});T(g,37,29,'SUPPLY',{size:7,bold:1});
+  jack(m,'+15',30,56,'red','+15 V DC','r','+15');jack(m,'-15',30,90,'blue','−15 V DC','r','−15');jack(m,'COM',30,124,'black','Common (0 V)','r','0');jack(m,'G',30,158,'green','Ground','r','⏚');
+  T(g,37,180,'24 V ~',{size:6,fill:'#bbb'});E('rect',{x:20,y:184,width:34,height:8,rx:2,fill:'#bbb'},g);}
+ {const m=sm('tf','Thyristor Firing Unit',1425);const g=m.g;T(g,37,20,'THYRISTOR',{size:6.5,bold:1});T(g,37,29,'FIRING UNIT',{size:6.5,bold:1});
+  E('rect',{x:12,y:38,width:51,height:20,rx:2,fill:'#160505',stroke:'#444'},g);T(g,58,53,'000',{size:13,anchor:'end',fill:'#ff3b2f',at:{'font-family':'monospace'}});T(g,37,68,'FIRING ANGLE',{size:5.5,fill:'#bbb'});
+  knob(m,37,92,12,'tf_a',{ticks:true,label:'ANGLE CONTROL'});
+  jack(m,'DC+',22,138,'yellow','DC source input',null,'DC',6);jack(m,'DC-',52,138,'yellow','DC source input',null,'DC',6);
+  E('rect',{x:18,y:162,width:38,height:18,rx:3,fill:'#444',stroke:'#999'},g);T(g,37,192,'OUTPUT',{size:5.5,fill:'#bbb'});}
+ {const m=sm('iso','Current/Voltage Isolator',1500);const g=m.g;T(g,37,20,'CURRENT /',{size:6.5,bold:1});T(g,37,29,'VOLTAGE ISOLATOR',{size:5.6,bold:1});
+  [['I',22],['E',52]].forEach(([l,x])=>{E('rect',{x:x-11,y:38,width:22,height:22,rx:2,fill:'#e8e8e8'},g);T(g,x,54,l,{size:13,bold:1,fill:'#222'})});
+  T(g,37,72,'INPUT',{size:5.5,fill:'#bbb'});
+  jack(m,'I+',22,90,'red','Current input +',null,'I +',7);jack(m,'I-',22,120,'black','Current input −',null,'I −',7);jack(m,'E+',52,90,'red','Voltage input +',null,'E +',7);jack(m,'E-',52,120,'black','Voltage input −',null,'E −',7);
+  T(g,37,148,'OUTPUTS',{size:5.5,fill:'#bbb'});jack(m,'O1',22,168,'yellow','Isolated output (current)',null,'OUT I',6);jack(m,'O2',52,168,'yellow','Isolated output (voltage)',null,'OUT E',6);}
+ {const m=sm('cc','Chopper/Inverter Control Unit',1575);const g=m.g;T(g,37,20,'CHOPPER/INVERTER',{size:5.5,bold:1});T(g,37,29,'CONTROL UNIT',{size:6.5,bold:1});
+  jack(m,'C1',20,50,'yellow','Control input 1',null,'IN 1',6);jack(m,'C2',20,78,'yellow','Control input 2',null,'IN 2',6);jack(m,'C3',20,106,'yellow','DC source',null,'DC SOURCE',6);
+  knob(m,54,58,9,'cc_k1',{ticks:true});knob(m,54,104,9,'cc_k2',{ticks:true});
+  toggle(m,37,140,'cc_m',['',''],true);T(g,37,160,'MODE',{size:5.5,fill:'#bbb'});
+  jack(m,'O1',22,180,'yellow','Control output 1',null,'OUT 1',6);jack(m,'O2',52,180,'yellow','Control output 2',null,'OUT 2',6);}
+}
+function diodes(key,x,title){const m=mk(key,'Power Diodes '+(key==='d1'?'(A)':'(B)'),x,490,300,200,title,'Lab-Volt 8842',{bc:[200,4],ts:9});const g=m.g;
+ E('rect',{x:14,y:40,width:70,height:66,rx:3,fill:'none',stroke:'#777'},g);
+ E('path',{d:'M49 50 L72 73 L49 96 L26 73 Z',fill:'none',stroke:'#ddd'},g);diode(g,37,61);diode(g,61,61);diode(g,37,85);diode(g,61,85);
+ toggle(m,104,74,key+'_s',['I','O'],true);
+ [[140,'red',1],[190,'white',2],[240,'blue',3]].forEach(([cx,c,n])=>{
+  jack(m,'D'+n+'A',cx,42,c,'Diode D'+n+' anode',null,'D'+n+' A');jack(m,'D'+n+'K',cx,92,c,'Diode D'+n+' cathode',null,'D'+n+' K');Ln(g,cx,53,cx,61);diode(g,cx,67);Ln(g,cx,73,cx,81);
+  jack(m,'D'+(n+3)+'A',cx,118,c,'Diode D'+(n+3)+' anode',null,'D'+(n+3)+' A');jack(m,'D'+(n+3)+'K',cx,168,c,'Diode D'+(n+3)+' cathode',null,'D'+(n+3)+' K');Ln(g,cx,129,cx,137);diode(g,cx,143);Ln(g,cx,149,cx,157);
+  T(g,cx-18,70,'D'+n,{size:6.5,fill:'#bbb'});T(g,cx-18,146,'D'+(n+3),{size:6.5,fill:'#bbb'});
+ });
+ for(let i=0;i<6;i++)E('circle',{cx:280,cy:44+i*22,r:6,fill:'#3a3a3a',stroke:'#999'},g);T(g,280,30,'RESET',{size:5.5,fill:'#bbb'});
+ T(g,60,150,'RATING',{size:6.5,bold:1});T(g,60,162,'INPUT 415 V 3~',{size:6,fill:'#aaa'});T(g,60,172,'EACH DIODE 1 A',{size:6,fill:'#aaa'});}
+diodes('d1',1040,'POWER DIODES');diodes('d2',1350,'Power Diodes   LabVolt Series 8842-1A');
+emptyBay(1660,490,300,200,false);
+{const m=mk('sq','Four-Pole Squirrel-Cage Induction Motor',1040,700,300,300,'FOUR-POLE SQUIRREL CAGE INDUCTION MOTOR','Lab-Volt 8221-2',{tx:150,ts:9.5});const g=m.g;
+ windowBox(g,28,28,244,120);barcode(g,184,34);
+ [[1,4,'red',185],[2,5,'white',225],[3,6,'blue',265]].forEach(([a,b,c,y])=>{
+  T(g,150,y-12,'240 V   0.7 A',{size:6.3,fill:'#bbb'});
+  jack(m,String(a),55,y,c,'Stator winding '+a+'–'+b,'l');jack(m,String(b),245,y,c,'Stator winding '+a+'–'+b+'. Join 4, 5 and 6 for a wye (star) connection.','r');
+  Ln(g,66,y,100,y);coilH(g,100,200,y,6);Ln(g,200,y,234,y);});
+ T(g,150,292,'MOTOR RATING  175 W · 1500 r/min · 240/415 V · 50 Hz',{size:6,fill:'#aaa'});}
+{const m=mk('q4','Four-Quadrant Dynamometer/Power Supply',1350,700,300,300,'FOUR-QUADRANT DYNAMOMETER / POWER SUPPLY','Lab-Volt 8960-2',{tx:150,ts:8.8});const g=m.g;
+ windowBox(g,70,26,170,82,'blue');barcode(g,40,30);
+ E('rect',{x:10,y:116,width:100,height:98,rx:3,fill:'none',stroke:'#777'},g);T(g,60,128,'OPERATING MODE',{size:6.3,bold:1});
+ toggle(m,32,166,'q_mode',['DYN.','P.S.'],true);T(g,78,140,'POWER SUPPLY',{size:5.5,fill:'#bbb'});
+ jack(m,'OUT',78,160,'yellow','Power supply output (+)',null,'Output +');jack(m,'N',78,192,'white','Power supply output N','r','N');
+ E('rect',{x:116,y:116,width:174,height:98,rx:3,fill:'none',stroke:'#777'},g);T(g,203,128,'MANUAL CONTROL',{size:6.3,bold:1});
+ ctlDefs.q_ss={type:'toggle',def:false};const sb=E('g',{class:'ix','data-c':'q_ss'},g);E('rect',{x:126,y:138,width:26,height:20,rx:3,fill:'#555',stroke:'#aaa'},sb);ctlEls.q_ss={btn:E('rect',{x:130,y:142,width:18,height:12,rx:2,fill:'#222'},sb)};T(g,139,170,'START/STOP',{size:5.5,fill:'#bbb'});
+ E('rect',{x:126,y:180,width:26,height:16,rx:3,fill:'#555',stroke:'#aaa'},g);T(g,139,206,'FUNCTION',{size:5.5,fill:'#bbb'});
+ knob(m,180,182,11,'q_cmd',{ticks:true});T(g,180,160,'COMMAND',{size:5.5,fill:'#bbb'});
+ E('rect',{x:204,y:136,width:78,height:56,rx:3,fill:'#8ea089',stroke:'#444'},g);T(g,243,204,'STATUS',{size:5.5,fill:'#bbb'});
+ disp.q1=T(g,243,156,'',{size:7.5,fill:'#1b2a18',bold:1});disp.q2=T(g,243,170,'',{size:7,fill:'#1b2a18'});disp.q3=T(g,243,183,'',{size:7,fill:'#1b2a18'});
+ T(g,40,228,'POWER INPUT',{size:6.3,bold:1});
+ ctlDefs.q_pwr={type:'toggle',def:false};const pw=E('g',{class:'ix','data-c':'q_pwr'},g);E('rect',{x:26,y:236,width:28,height:36,rx:3,fill:'#111',stroke:'#777'},pw);ctlEls.q_pwr={rock:E('rect',{x:30,y:240,width:20,height:14,rx:2,fill:'#3a3a3a'},pw)};
+ E('rect',{x:74,y:220,width:216,height:66,rx:3,fill:'none',stroke:'#777'},g);T(g,182,232,'I/O FOR ADVANCED FUNCTIONS',{size:6.3,bold:1});
+ const io=['Command input','Command input','Thermistor input','Thermistor input','Shaft encoder A','Shaft encoder B','Analog output 1','Analog output 2','Analog output 3','Analog output 4','Analog output 5','Analog output 6'];
+ io.forEach((d,i)=>jack(m,'IO'+(i+1),92+(i%6)*30,250+Math.floor(i/6)*24,i<4&&i%2?'black':'yellow',d,null,d,6));
+ T(g,150,294,'RATING  0–2500 r/min · ±3 N·m · 350 W',{size:5.8,fill:'#999'});}
+{const m=mk('sy','Synchronous Motor/Generator',1660,700,300,300,'SYNCHRONOUS MOTOR / GENERATOR','Lab-Volt 8241-2',{tx:150});const g=m.g;
+ windowBox(g,28,28,244,120);barcode(g,184,34);
+ [[1,4,'red',185],[2,5,'white',225],[3,6,'blue',265]].forEach(([a,b,c,y])=>{T(g,82,y-12,'240 V',{size:6.3,fill:'#bbb'});
+  jack(m,String(a),32,y,c,'Stator winding '+a+'–'+b,'l','');jack(m,String(b),132,y,c,'Stator winding '+a+'–'+b,'r','');T(g,18,y+3.5,String(a),{size:9.5,bold:1});T(g,148,y+3.5,String(b),{size:9.5,bold:1});
+  Ln(g,43,y,56,y);coilH(g,56,108,y,4);Ln(g,108,y,121,y);});
+ T(g,232,168,'EXCITER',{size:7,bold:1});
+ toggle(m,184,202,'sy_sw',['I','O'],false);knob(m,238,204,16,'sy_ex',{ticks:true});
+ jack(m,'7',200,262,'red','Exciter (rotor field) DC +','b');jack(m,'8',268,262,'blue','Exciter (rotor field) DC −','b');Ln(g,211,262,218,262);zigH(g,218,250,262);Ln(g,250,262,257,262);
+ T(g,234,248,'240 V =',{size:6,fill:'#bbb'});
+ T(g,20,293,'MOTOR 175 W · 1500 r/min',{size:5.8,fill:'#aaa',anchor:'start'});}
+
+/* ---------- STATE ---------- */
+function defaults(){const c={};for(const k in ctlDefs)c[k]=ctlDefs[k].def;return c}
+S.ctl=defaults();
+function save(){try{localStorage.setItem('mcte3210-bench-v1',JSON.stringify(S))}catch(e){}}
+function push(){hist.push(JSON.stringify(S.leads));if(hist.length>200)hist.shift()}
+
+/* nets via union-find */
+function nets(){const p={};const f=k=>{p[k]??=k;while(p[k]!==k){p[k]=p[p[k]];k=p[k]}return k};S.leads.concat(FIXED.map(([a,b])=>({a,b}))).forEach(l=>{const a=f(l.a),b=f(l.b);if(a!==b)p[a]=b});return f}
+function joined(a,b,f){return f(a)===f(b)}
+function fed(lp1,lp2,f){const s1='ps:24a',s2='ps:24b';return (joined(lp1,s1,f)&&joined(lp2,s2,f))||(joined(lp1,s2,f)&&joined(lp2,s1,f))}
+
+function renderCtl(){
+  for(const id in ctlDefs){const d=ctlDefs[id],v=S.ctl[id],el=ctlEls[id];if(!el)continue;
+    if(d.type==='knob'){const a=-135+270*(v-d.min)/(d.max-d.min);el.rot.setAttribute('transform',`rotate(${a} ${el.x} ${el.y})`)}
+    else if(d.type==='sel'){const a=el.n>1?-120+240*v/(el.n-1):0;el.rot.setAttribute('transform',`rotate(${a} ${el.x} ${el.y})`);el.t.textContent=d.pos[v]}
+    else if(d.type==='toggle'){
+      if(el.lev){el.lev.setAttribute('y2',v?el.y-11:el.y+11)}
+      if(el.levers)el.levers.forEach(r=>r.setAttribute('y',v?152:172));
+      if(el.rock)el.rock.setAttribute('fill',v?(id==='q_pwr'?'#4fb34f':'#ff2d2d'):(id==='q_pwr'?'#3a3a3a':'#8a1010'));
+      if(el.btn)el.btn.setAttribute('fill',v?'#4fb34f':'#222');
+    }}
+  const f=nets(),on=S.ctl.ps_main,k=S.ctl.ps_v/100;
+  [0,1,2].forEach(i=>disp['lamp'+i].el.setAttribute('fill',on?'#ff9a1f':'#5a3a1a'));
+  const sp=ctlDefs.ps_sel.pos[S.ctl.ps_sel];let V=0;
+  if(on){if(['4-5','5-6','4-6'].includes(sp))V=415*k;else if(sp==='8-N')V=240;else V=240*k}
+  disp.needle.setAttribute('transform',`rotate(${-50+100*Math.min(V,500)/500} 71 112)`);
+  disp.pv.textContent=Math.round(S.ctl.ps_v)+' %';
+  const live=S.ctl.ps_24;
+  const pmOn=live,daiOn=live;
+  disp.led_pm.el.setAttribute('fill',pmOn?'#3fe05a':'#2a2a2a');disp.led_dai.el.setAttribute('fill',daiOn?'#3fe05a':'#2a2a2a');
+  disp.pm.textContent=pmOn?['0','0.00','0'][S.ctl.pm_disp]:'';
+  const q=S.ctl.q_pwr;disp.q1.textContent=q?(S.ctl.q_mode?'DYNAMOMETER':'POWER SUPPLY'):'';disp.q2.textContent=q?(S.ctl.q_ss?'RUNNING':'STOPPED'):'';disp.q3.textContent=q?'0 r/min  0.00 N·m':'';
+}
+
+function leadColorFor(a){if(leadColor!=='auto')return leadColor;const c=terms[a].col;return c==='white'?'yellow':c}
+function pathD(a,b){const A=terms[a],B=terms[b],d=Math.hypot(B.x-A.x,B.y-A.y),s=Math.min(170,30+d*.28);return `M${A.x} ${A.y} C${A.x} ${A.y+s} ${B.x} ${B.y+s} ${B.x} ${B.y}`}
+function renderLeads(){
+  gLeads.innerHTML='';
+  FIXED.forEach(([a,b])=>{const g=E('g',{'pointer-events':'none'},gLeads),d=pathD(a,b);E('path',{d,fill:'none',stroke:'rgba(255,255,255,.3)','stroke-width':7,'stroke-linecap':'round'},g);E('path',{d,fill:'none',stroke:'#2a2a2a','stroke-width':4.5,'stroke-linecap':'round'},g);[a,b].forEach(k=>E('circle',{cx:terms[k].x,cy:terms[k].y,r:6,fill:'#2a2a2a',stroke:'#000','stroke-width':1.5},g))});
+  S.leads.forEach(l=>{const g=E('g',{class:'lead','data-id':l.id},gLeads);const d=pathD(l.a,l.b),sel=l.id===selLead;
+    E('path',{d,fill:'none',stroke:sel?'#ffb000':'rgba(255,255,255,.35)','stroke-width':sel?10:8,'stroke-linecap':'round'},g);
+    E('path',{d,fill:'none',stroke:LC[l.c],'stroke-width':5,'stroke-linecap':'round'},g);
+    [l.a,l.b].forEach(k=>{E('circle',{cx:terms[k].x,cy:terms[k].y,r:6.5,fill:LC[l.c],stroke:'#000','stroke-width':1.5,'pointer-events':'none'},g)});
+  });
+  const ul=document.getElementById('leads');ul.innerHTML='';
+  S.leads.forEach((l,i)=>{const li=document.createElement('li');if(l.id===selLead)li.className='sel';
+    const dot=document.createElement('span');dot.className='dot';dot.style.background=LC[l.c];
+    const t=document.createElement('span');t.className='t';t.textContent=terms[l.a].name+'  ↔  '+terms[l.b].name;
+    const x=document.createElement('button');x.textContent='×';x.setAttribute('aria-label','Remove lead');x.onclick=e=>{e.stopPropagation();removeLead(l.id)};
+    li.append(dot,t,x);li.onclick=()=>{selLead=selLead===l.id?null:l.id;renderLeads();showLeadInfo()};ul.appendChild(li)});
+  document.getElementById('leadsTitle').textContent='Leads ('+S.leads.length+')';
+  renderCtl();save();
+}
+function addLead(a,b){push();S.leads.push({id:nextId++,a,b,c:leadColorFor(a)});renderLeads()}
+function removeLead(id){push();S.leads=S.leads.filter(l=>l.id!==id);if(selLead===id)selLead=null;renderLeads();setInfo('Lead removed.')}
+function setInfo(html,nodes){const i=document.getElementById('info');i.textContent='';if(nodes){nodes.forEach(n=>i.appendChild(n))}else i.textContent=html}
+function bold(t){const b=document.createElement('b');b.textContent=t;return b}
+function txt(t){return document.createTextNode(t)}
+function showLeadInfo(){const l=S.leads.find(x=>x.id===selLead);if(!l)return setInfo('Click a jack to start a lead.');setInfo('',[bold(LCN[l.c]+' lead'),document.createElement('br'),txt(terms[l.a].name+' ↔ '+terms[l.b].name),document.createElement('br'),txt('Press Delete to remove it.')])}
+
+/* ---------- INTERACTION ---------- */
+function pt(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())}
+let vb={x:0,y:0,w:2000,h:1040};
+function setVB(){svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`)}
+function view(x,y,w,h){vb={x,y,w,h};setVB()}
+const tip=document.getElementById('tip'),stage=document.getElementById('stage');
+let tmp=null;
+function cancelPend(){if(pend){terms[pend].hit.classList.remove('pend');pend=null}gTmp.innerHTML='';tmp=null}
+gHit.addEventListener('click',e=>{const h=e.target.closest('.hit');if(!h)return;const k=h.dataset.k;
+  if(!pend){pend=k;h.classList.add('pend');selLead=null;renderLeads();tmp=E('path',{fill:'none',stroke:LC[leadColorFor(k)],'stroke-width':4,'stroke-dasharray':'8 6','pointer-events':'none'},gTmp);setInfo('',[bold(terms[k].name),document.createElement('br'),txt('Now click the jack at the other end. Press Esc to cancel.')]);return}
+  if(pend===k){cancelPend();setInfo('Lead cancelled.');return}
+  const a=pend;cancelPend();addLead(a,k);setInfo('',[bold('Lead plugged'),document.createElement('br'),txt(terms[a].name+' ↔ '+terms[k].name)]);
+});
+gHit.addEventListener('pointerover',e=>{const h=e.target.closest('.hit');if(!h)return;const t=terms[h.dataset.k];tip.innerHTML='';tip.appendChild(bold(t.name));if(t.desc)tip.appendChild(txt(t.desc));const n=S.leads.filter(l=>l.a===h.dataset.k||l.b===h.dataset.k).length;if(n)tip.appendChild(txt(' · '+n+' lead'+(n>1?'s':'')+' plugged'));tip.style.display='block'});
+gHit.addEventListener('pointerout',()=>{tip.style.display='none'});
+svg.addEventListener('pointermove',e=>{const r=stage.getBoundingClientRect();tip.style.left=Math.min(e.clientX-r.left+14,r.width-290)+'px';tip.style.top=(e.clientY-r.top+16)+'px';
+  if(pend&&tmp){const p=pt(e),A=terms[pend];tmp.setAttribute('d',`M${A.x} ${A.y} C${A.x} ${A.y+60} ${p.x} ${p.y+60} ${p.x} ${p.y}`)}});
+gLeads.addEventListener('click',e=>{const g=e.target.closest('.lead');if(!g||pend)return;const id=+g.dataset.id;selLead=selLead===id?null:id;renderLeads();showLeadInfo()});
+gLeads.addEventListener('dblclick',e=>{const g=e.target.closest('.lead');if(g)removeLead(+g.dataset.id)});
+
+let drag=null;
+svg.addEventListener('pointerdown',e=>{
+  const c=e.target.closest('[data-c]');
+  if(c){const id=c.dataset.c,d=ctlDefs[id];
+    if(d.type==='knob'){drag={knob:id,y:e.clientY,v:S.ctl[id]};svg.setPointerCapture(e.pointerId);e.preventDefault();return}
+    if(d.type==='toggle'){S.ctl[id]=!S.ctl[id];renderCtl();save();return}
+    if(d.type==='sel'){S.ctl[id]=(S.ctl[id]+(e.shiftKey?d.pos.length-1:1))%d.pos.length;renderCtl();save();return}
+  }
+  if(e.target.closest('.ix,.lead'))return;
+  drag={pan:1,x:e.clientX,y:e.clientY,vx:vb.x,vy:vb.y,s:1/svg.getScreenCTM().a};svg.classList.add('panning');svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',e=>{if(!drag)return;
+  if(drag.knob){const d=ctlDefs[drag.knob];S.ctl[drag.knob]=Math.max(d.min,Math.min(d.max,drag.v+(drag.y-e.clientY)*(d.max-d.min)/160));renderCtl()}
+  else if(drag.pan){vb.x=drag.vx-(e.clientX-drag.x)*drag.s;vb.y=drag.vy-(e.clientY-drag.y)*drag.s;setVB()}});
+const end=()=>{if(drag&&drag.knob)save();drag=null;svg.classList.remove('panning')};
+svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+svg.addEventListener('wheel',e=>{e.preventDefault();const c=e.target.closest('[data-c]');
+  if(c&&ctlDefs[c.dataset.c].type==='knob'){const id=c.dataset.c,d=ctlDefs[id];S.ctl[id]=Math.max(d.min,Math.min(d.max,S.ctl[id]-Math.sign(e.deltaY)*(d.max-d.min)/50));renderCtl();save();return}
+  const p=pt(e),f=e.deltaY>0?1.12:1/1.12,nw=Math.max(250,Math.min(4000,vb.w*f)),r=nw/vb.w;
+  vb.x=p.x-(p.x-vb.x)*r;vb.y=p.y-(p.y-vb.y)*r;vb.w=nw;vb.h*=r;setVB()},{passive:false});
+function zoom(f){const cx=vb.x+vb.w/2,cy=vb.y+vb.h/2;vb.w*=f;vb.h*=f;vb.x=cx-vb.w/2;vb.y=cy-vb.h/2;setVB()}
+document.getElementById('bFit').onclick=()=>view(0,0,2000,1040);
+document.getElementById('bLeft').onclick=()=>view(10,10,980,1020);
+document.getElementById('bRight').onclick=()=>view(1010,10,980,1020);
+document.getElementById('bIn').onclick=()=>zoom(1/1.25);document.getElementById('bOut').onclick=()=>zoom(1.25);
+document.getElementById('bUndo').onclick=undo;
+function undo(){if(!hist.length)return;S.leads=JSON.parse(hist.pop());selLead=null;renderLeads();setInfo('Undone.')}
+document.getElementById('bClear').onclick=()=>{if(!S.leads.length)return;push();S.leads=[];selLead=null;renderLeads();setInfo('All leads removed. Undo brings them back.')};
+document.getElementById('bReset').onclick=()=>{S.ctl=defaults();renderCtl();save();setInfo('Knobs and switches reset.')};
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'){cancelPend();selLead=null;renderLeads();setInfo('Click a jack to start a lead.')}
+  else if((e.key==='Delete'||e.key==='Backspace')&&selLead){e.preventDefault();removeLead(selLead)}
+  else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo()}});
+
+const chips=document.getElementById('chips');
+[['auto','Auto'],...Object.keys(LC).map(k=>[k,LCN[k]])].forEach(([k,n])=>{const b=document.createElement('button');b.className='chip';b.title=k==='auto'?'Auto: matches the jack colour':n;b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed',String(k===leadColor));
+  if(k==='auto'){b.textContent='A'}else b.style.background=LC[k];
+  b.onclick=()=>{leadColor=k;chips.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed','false'));b.setAttribute('aria-pressed','true')};chips.appendChild(b)});
+
+function start(d){
+  let st=d&&d.leads?d:null;
+  if(!st){try{st=JSON.parse(localStorage.getItem('mcte3210-bench-v1')||'null')}catch(e){}}
+  const okL=a=>(a||[]).filter(l=>terms[l.a]&&terms[l.b]&&LC[l.c]),okC=c=>{const o=Object.assign(defaults(),c||{});for(const k in o)if(!(k in ctlDefs))delete o[k];return o};
+  if(st){Object.assign(S,st);S.leads=okL(st.leads);S.ctl=okC(st.ctl);if(st.freeLeads)S.freeLeads=okL(st.freeLeads);if(st.examLeads)S.examLeads=okL(st.examLeads);if(S.ex&&S.ex.bak){S.ex.bak.leads=okL(S.ex.bak.leads);S.ex.bak.ctl=okC(S.ex.bak.ctl)}}
+  nextId=[S.leads,S.freeLeads||[],S.examLeads||[],(S.ex&&S.ex.bak&&S.ex.bak.leads)||[]].flat().reduce((m,l)=>Math.max(m,l.id<90000?l.id:0),0)+1;
+  renderLeads();
+  isReady=true;readyCbs.splice(0).forEach(f=>f());
+}
+let readyCbs=[],isReady=false;
+window.BENCH={S:()=>S,terms,ctlDefs,defaults,view,save,colorFor:leadColorFor,refresh(){selLead=null;cancelPend();renderLeads()},onReady(f){isReady?f():readyCbs.push(f)}};
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+<script src="exam.js"></script>
+</body>
+</html>
